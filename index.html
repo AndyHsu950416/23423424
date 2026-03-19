@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>裁判執法紀錄 (p5.js版)</title>
+    <!-- 引入 p5.js 函式庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #334155;
+            --border: #e2e8f0;
+            --primary: #3b82f6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 600px; /* 與 p5 畫布寬度對齊 */
+        }
+
+        h2 {
+            text-align: center;
+            color: #1e293b;
+            margin-bottom: 20px;
+        }
+
+        /* p5 畫布的容器 */
+        #scoreboard-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+
+        /* 讓 p5 畫布在手機上能自動縮放 */
+        canvas {
+            border-radius: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            max-width: 100% !important;
+            height: auto !important;
+        }
+
+        /* 表單區塊 */
+        .form-card {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: #64748b;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        button#addBtn {
+            width: 100%;
+            background: #0f172a;
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+
+        button#addBtn:hover {
+            background: #1e293b;
+        }
+
+        /* 列表區塊 */
+        .table-container {
+            background: var(--card);
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 14px 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: #f8fafc;
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        td {
+            font-size: 14px;
+        }
+
+        .del-btn {
+            background: #fee2e2;
+            color: #ef4444;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .del-btn:hover {
+            background: #fca5a5;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h2>⚾ 裁判執法紀錄系統</h2>
+
+    <!-- p5.js 會將畫布安插在這裡 -->
+    <div id="scoreboard-container"></div>
+
+    <!-- 輸入表單 -->
+    <div class="form-card">
+        <div class="form-group">
+            <label>日期</label>
+            <input type="date" id="dateInput">
+        </div>
+
+        <div class="form-group">
+            <label>賽事 / 場次 (可選或自填)</label>
+            <!-- 使用 datalist 達成「選單 + 自訂輸入」雙重功能 -->
+            <input list="gamesList" id="gameInput" placeholder="點擊選擇或自行輸入賽事">
+            <datalist id="gamesList">
+                <option value="會長盃 U12"></option>
+                <option value="會長盃 U10"></option>
+                <option value="蘆洲聯賽"></option>
+                <option value="友誼賽"></option>
+            </datalist>
+        </div>
+
+        <div class="form-group">
+            <label>球場 (可選或自填)</label>
+            <input list="stadiumsList" id="stadiumInput" placeholder="點擊選擇或自行輸入球場">
+            <datalist id="stadiumsList">
+                <option value="淡江大學棒球場"></option>
+                <option value="沙崙棒球場"></option>
+                <option value="八里國小棒球場"></option>
+                <option value="微風運河棒球場"></option>
+                <option value="百齡橋棒球場"></option>
+                <option value="有熊球場"></option>
+            </datalist>
+        </div>
+
+        <div class="grid-2">
+            <div class="form-group">
+                <label>執法位置</label>
+                <select id="positionInput">
+                    <option value="主審">主審</option>
+                    <option value="一壘審">一壘審</option>
+                    <option value="二壘審">二壘審</option>
+                    <option value="三壘審">三壘審</option>
+                    <option value="線審">線審</option>
+                    <option value="紀錄員">紀錄員</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label>金額 ($)</label>
+                <input list="feesList" id="feeInput" type="number" placeholder="選擇或輸入金額">
+                <datalist id="feesList">
+                    <option value="50"></option>
+                    <option value="600"></option>
+                    <option value="700"></option>
+                </datalist>
+            </div>
+        </div>
+
+        <button id="addBtn">＋ 新增紀錄</button>
+    </div>
+
+    <!-- 紀錄列表 -->
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>日期</th>
+                    <th>賽事</th>
+                    <th>球場 / 位置</th>
+                    <th style="text-align: right;">金額</th>
+                    <th style="text-align: center;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="records-body">
+                <!-- 原生 JS 將會動態渲染這裡的內容 -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // --- p5.js 與原生 JS 混合邏輯 ---
+
+    let records = [];
+
+    // p5.js 初始設定
+    function setup() {
+        // 建立 600x200 的畫布作為計分板
+        let cvs = createCanvas(600, 200);
+        cvs.parent('scoreboard-container'); // 將畫布放入指定的 div 中
+
+        // 從 localStorage 讀取紀錄
+        let saved = localStorage.getItem('p5_umpire_records');
+        if (saved) {
+            records = JSON.parse(saved);
+        }
+
+        // 預設日期為今天 (改用原生 JS)
+        document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+
+        // 綁定「新增紀錄」按鈕 (改用原生 JS 事件避免手機雙重點擊錯誤)
+        document.getElementById('addBtn').addEventListener('click', addRecord);
+
+        // 初始渲染列表
+        renderList();
+        
+        // 停止持續循環繪製，以節省效能。我們只在資料更新時重繪 (redraw)
+        noLoop();
+    }
+
+    // p5.js 畫布繪製邏輯 (負責渲染漂亮的電子計分板)
+    function draw() {
+        // 解決殘影問題：每次重繪前完全清除並填滿底色，避免高解析度螢幕產生像素縫隙
+        clear();
+        background('#0f172a');
+
+        // 優化效能：將顏色宣告移到迴圈外
+        let c1 = color('#0f172a');
+        let c2 = color('#1e293b');
+        
+        // 畫布背景漸層 (深藍色系)
+        noStroke();
+        for (let i = 0; i <= height; i++) {
+            let inter = map(i, 0, height, 0, 1);
+            let c = lerpColor(c1, c2, inter);
+            fill(c);
+            // 改用稍微重疊的矩形 (高度 2) 來畫漸層，徹底填滿像素縫隙
+            rect(0, i, width, 2);
+        }
+
+        // 繪製兩個半透明的面板
+        fill(255, 255, 255, 10);
+        noStroke();
+        rect(20, 20, 270, 160, 15);
+        rect(310, 20, 270, 160, 15);
+
+        textAlign(CENTER, CENTER);
+
+        // 左側面板：總場次
+        fill('#94a3b8'); // 淺灰色文字
+        textSize(18);
+        text('本季累積場次 (場)', 155, 55);
+        
+        fill('#38bdf8'); // 亮藍色數字
+        textSize(70);
+        text(records.length, 155, 115);
+
+        // 右側面板：總金額
+        let totalIncome = records.reduce((sum, r) => sum + Number(r.fee), 0);
+        
+        fill('#94a3b8');
+        textSize(18);
+        text('累積執法金額 (元)', 445, 55);
+        
+        fill('#34d399'); // 翠綠色數字
+        textSize(60);
+        // 使用 toLocaleString 加入千分位逗號
+        text('$' + totalIncome.toLocaleString(), 445, 115);
+    }
+
+    // 新增紀錄函數 (改用原生 JS)
+    function addRecord() {
+        let dateVal = document.getElementById('dateInput').value;
+        let gameVal = document.getElementById('gameInput').value;
+        let stadiumVal = document.getElementById('stadiumInput').value;
+        let posVal = document.getElementById('positionInput').value;
+        let feeVal = document.getElementById('feeInput').value;
+
+        // 簡單驗證
+        if (!gameVal || !feeVal || !stadiumVal || !dateVal) {
+            alert("請完整填寫日期、賽事、球場與金額！");
+            return;
+        }
+
+        // 加入新紀錄到陣列最前面
+        records.unshift({
+            id: Date.now(),
+            date: dateVal,
+            gameName: gameVal,
+            stadium: stadiumVal,
+            position: posVal,
+            fee: feeVal
+        });
+
+        // 存檔
+        localStorage.setItem('p5_umpire_records', JSON.stringify(records));
+
+        // 清空輸入框 (保留日期與位置)
+        document.getElementById('gameInput').value = '';
+        document.getElementById('stadiumInput').value = '';
+        document.getElementById('feeInput').value = '';
+
+        // 更新畫面
+        renderList();
+        redraw(); // 觸發 p5 重新繪製畫布 (計分板)
+    }
+
+    // 刪除紀錄函數 (掛載在 window 以支援 HTML inline onclick 呼叫)
+    window.deleteRecord = function(id) {
+        if (confirm("確定要刪除這筆紀錄嗎？金額將自動扣除。")) {
+            records = records.filter(r => r.id !== id);
+            localStorage.setItem('p5_umpire_records', JSON.stringify(records));
+            renderList();
+            redraw(); // 觸發 p5 重新繪製畫布 (計分板)
+        }
+    }
+
+    // 動態生成 HTML 列表 (改用原生 JS 以解決 p5.dom 造成的記憶體流失問題)
+    function renderList() {
+        let tbody = document.getElementById('records-body');
+        tbody.innerHTML = ''; // 清空現有列表
+
+        // 如果沒有資料的顯示狀態
+        if (records.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #94a3b8; padding: 30px;">目前尚無紀錄，請在上方新增！</td></tr>`;
+            return;
+        }
+
+        // 迴圈生成每一筆資料的列
+        for (let i = 0; i < records.length; i++) {
+            let r = records[i];
+            
+            // 球場與位置 (組合在一起顯示更乾淨)
+            let locationHtml = `${r.stadium}<br><span style="font-size:12px; font-weight:bold; color:#475569; background:#e2e8f0; padding:2px 6px; border-radius:4px; margin-top:4px; display:inline-block;">${r.position}</span>`;
+            
+            let tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${r.date}</td>
+                <td style="font-weight: bold; color: #334155;">${r.gameName}</td>
+                <td>${locationHtml}</td>
+                <td style="text-align: right; font-weight: bold; color: #10b981;">$${Number(r.fee).toLocaleString()}</td>
+                <td style="text-align: center;">
+                    <button class="del-btn" onclick="deleteRecord(${r.id})">刪除</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        }
+    }
+</script>
+
+</body>
+</html>
